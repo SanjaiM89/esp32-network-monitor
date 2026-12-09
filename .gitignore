@@ -1,0 +1,29 @@
+# Secrets / local config
+.env
+firmware/include/secrets.h
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+backend/.venv/
+
+# Database & runtime data
+data/
+*.db
+*.db-wal
+*.db-shm
+*.log
+backups/
+
+# Firmware build artifacts
+firmware/.pio/
+firmware/.vscode/
+
+# Dashboard build artifacts
+dashboard/node_modules/
+dashboard/dist/
+
+# OS
+.DS_Store
