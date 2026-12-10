@@ -2,6 +2,26 @@ import React, { useEffect, useState } from "react";
 import { Section } from "../components.jsx";
 import { api } from "../api.js";
 
+function Switch({ checked, onChange, label, hint }) {
+  return (
+    <div className="switch-row">
+      <div>
+        <div className="switch-label">{label}</div>
+        {hint && <div className="switch-hint">{hint}</div>}
+      </div>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={checked}
+        className={`switch ${checked ? "on" : ""}`}
+        onClick={() => onChange(!checked)}
+      >
+        <span />
+      </button>
+    </div>
+  );
+}
+
 export default function Settings({ tick }) {
   const [stored, setStored] = useState({});
   const [meta, setMeta] = useState({});
@@ -24,12 +44,7 @@ export default function Settings({ tick }) {
     setSaved("");
     setError("");
     try {
-      const fields = [
-        "limit_daily_gb",
-        "limit_monthly_gb",
-        "telegram_alerts",
-        "retention_days",
-      ];
+      const fields = ["limit_daily_gb", "limit_monthly_gb", "telegram_alerts", "retention_days"];
       const body = {};
       fields.forEach((f) => { if (stored[f] !== undefined) body[f] = stored[f]; });
       await api("/api/settings", { method: "PUT", body: JSON.stringify(body) });
@@ -42,10 +57,9 @@ export default function Settings({ tick }) {
 
   return (
     <div className="page">
-      <div className="hero">
-        <div>
-          <h1>Settings</h1>
-          <p className="muted">Backend configuration. Secrets stay in the server .env file.</p>
+      <div className="toolbar">
+        <div className="toolbar-meta muted small">
+          Backend configuration · secrets stay in the server <code>.env</code>
         </div>
         <button className="btn" onClick={save}>Save settings</button>
       </div>
@@ -54,7 +68,7 @@ export default function Settings({ tick }) {
       {error && <div className="error-box">{error}</div>}
 
       <div className="two-col">
-        <Section title="Data limits" subtitle="Applied to the network-wide source when one is available.">
+        <Section title="Data limits" subtitle="Applied to the network-wide source when one exists.">
           <label className="field">
             <span>Daily network limit (GB)</span>
             <input type="number" min="0" step="0.1"
@@ -70,23 +84,18 @@ export default function Settings({ tick }) {
                    onChange={(e) => set("limit_monthly_gb", e.target.value)} />
           </label>
           <p className="muted small">
-            Per-device limits require per-device byte counters from the router.
-            This network does not expose them, so device usage is shown as
-            <code>Unavailable</code> instead of being estimated.
-          </p>
-          <p className="muted small">
-            Alerts fire at 50%, 75%, 90% and 100%. They are only evaluated for sources that
-            actually expose the needed counters.
+            Alerts fire at 50%, 75%, 90% and 100% – only for sources that actually expose
+            the needed counters. Per-device limits need per-device router counters.
           </p>
         </Section>
 
         <Section title="Notifications & retention">
-          <label className="field check">
-            <input type="checkbox"
-                   checked={(stored.telegram_alerts ?? "1") !== "0"}
-                   onChange={(e) => set("telegram_alerts", e.target.checked ? "1" : "0")} />
-            <span>Send limit alerts to Telegram</span>
-          </label>
+          <Switch
+            label="Telegram limit alerts"
+            hint="Send threshold alerts through the bot"
+            checked={(stored.telegram_alerts ?? "1") !== "0"}
+            onChange={(v) => set("telegram_alerts", v ? "1" : "0")}
+          />
           <label className="field">
             <span>Raw sample retention (days)</span>
             <input type="number" min="1" max="365"
@@ -101,15 +110,27 @@ export default function Settings({ tick }) {
       </div>
 
       <Section title="Integrations" subtitle="Configured on the server, never exposed to the browser.">
-        <dl className="kv">
-          <dt>Router integration</dt>
-          <dd>{meta.router_configured ? "Configured (UPnP IGD)" : "Not configured"}</dd>
-          <dt>Telegram bot</dt>
-          <dd>{meta.telegram_configured ? "Configured" : "Not configured"}</dd>
-        </dl>
+        <div className="integration-grid">
+          <div className="integration">
+            <span className={`status-dot ${meta.router_configured ? "on" : "off"}`} />
+            <div>
+              <strong>Router integration</strong>
+              <p className="muted small">UPnP IGD WAN counters</p>
+            </div>
+            <span className="chip">{meta.router_configured ? "configured" : "not configured"}</span>
+          </div>
+          <div className="integration">
+            <span className={`status-dot ${meta.telegram_configured ? "on" : "off"}`} />
+            <div>
+              <strong>Telegram bot</strong>
+              <p className="muted small">Commands and limit alerts</p>
+            </div>
+            <span className="chip">{meta.telegram_configured ? "configured" : "not configured"}</span>
+          </div>
+        </div>
         <p className="muted small">
           Wi-Fi credentials, the ESP32 API token and the Telegram bot token live in the
-          backend <code>.env</code> file (mode 600, git-ignored) and in ESP32 NVS.
+          backend <code>.env</code> (mode 600, git-ignored) and in ESP32 NVS.
         </p>
       </Section>
     </div>

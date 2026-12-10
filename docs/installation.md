@@ -146,11 +146,21 @@ esptool --port /dev/ttyUSB0 write-flash 0x0 backups/original-4MB.bin
 
 ### First boot / provisioning
 
-On first boot the firmware uses `secrets.h` defaults. If Wi-Fi is missing or
-fails three times, it starts the captive portal `ESP32-NetMon-Setup` (open AP,
+On first boot the firmware uses `secrets.h` defaults. If Wi-Fi is missing
+(or NVS was erased), it starts the captive portal `ESP32-NetMon-Setup` (open AP,
 10-minute timeout): connect to it, fill in SSID, password, backend URL and API
 token, save – the device reboots and joins the network. Settings are stored in
 NVS.
+
+Once configured, the device **never leaves station mode on its own**: it keeps
+retrying the saved network forever with capped backoff (max 30 s), so a router
+reboot or power cut always ends with the ESP32 rejoining. To re-provision
+(e.g. after changing the Wi-Fi password), erase the NVS partition and reboot:
+
+```bash
+.venv/bin/pio run -d firmware -t erase --upload-port /dev/ttyUSB0
+# or: esptool --port /dev/ttyUSB0 erase-region 0x9000 0x6000
+```
 
 ### OTA update
 

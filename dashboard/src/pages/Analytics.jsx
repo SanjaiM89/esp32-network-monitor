@@ -1,5 +1,12 @@
 import React, { useEffect, useState } from "react";
-import { ComparisonBars, Section, StatCard, TrafficChart } from "../components.jsx";
+import {
+  ComparisonBars,
+  EmptyState,
+  Section,
+  Skeleton,
+  StatCard,
+  TrafficChart,
+} from "../components.jsx";
 import { api, dayLabel, fmtBytes, timeLabel } from "../api.js";
 
 const RANGES = [
@@ -21,42 +28,38 @@ export default function Analytics({ tick }) {
 
   return (
     <div className="page">
-      <div className="hero">
-        <div>
-          <h1>Analytics</h1>
-          <p className="muted">
-            Aggregated from persisted 5-minute usage buckets. History survives restarts.
-          </p>
-        </div>
-        <div className="tabs">
+      {error && <div className="error-box">{error}</div>}
+
+      <div className="toolbar">
+        <div className="segmented">
           {RANGES.map((r) => (
-            <button
-              key={r.id}
-              className={`tab ${range === r.id ? "active" : ""}`}
-              onClick={() => setRange(r.id)}
-            >
+            <button key={r.id} className={range === r.id ? "active" : ""}
+                    onClick={() => setRange(r.id)}>
               {r.label}
             </button>
           ))}
         </div>
+        {data?.scope_note && <span className="chip">{data.scope_note}</span>}
       </div>
 
-      {error && <div className="error-box">{error}</div>}
-
-      {data && (
+      {!data ? (
+        <Skeleton className="sk-panel" />
+      ) : (
         <>
           <div className="stat-grid">
-            <StatCard label="Downloaded" tone="blue" icon="⬇" value={fmtBytes(data.total?.rx)} />
-            <StatCard label="Uploaded" tone="violet" icon="⬆" value={fmtBytes(data.total?.tx)} />
-            <StatCard
-              label="Combined"
-              icon="📦"
-              value={fmtBytes((data.total?.rx || 0) + (data.total?.tx || 0))}
-            />
-            <StatCard label="Metered source" value={data.source?.name || "All sources"} sub={data.scope_note} />
+            <StatCard label="Downloaded" icon="download" tone="blue"
+                      value={fmtBytes(data.total?.rx)} sub="in selected range" />
+            <StatCard label="Uploaded" icon="upload" tone="violet"
+                      value={fmtBytes(data.total?.tx)} sub="in selected range" />
+            <StatCard label="Combined" icon="analytics"
+                      value={fmtBytes((data.total?.rx || 0) + (data.total?.tx || 0))}
+                      sub="download + upload" />
+            <StatCard label="Metered source" icon="chip"
+                      value={data.source?.name || "None"}
+                      sub={data.source ? `type: ${data.source.kind}` : "no source reported yet"} />
           </div>
 
-          <Section title="Traffic over time" subtitle="Blue = download, violet = upload.">
+          <Section title="Traffic over time" subtitle="Blue = download, violet = upload. Values are persisted 5-minute buckets.">
             <TrafficChart
               points={data.points}
               labelFormatter={range === "day" ? timeLabel : dayLabel}
@@ -65,13 +68,15 @@ export default function Analytics({ tick }) {
 
           <div className="two-col">
             <Section title="Upload vs download">
-              <ComparisonBars rx={data.total?.rx} tx={data.total?.tx} />
+              {data.points?.length
+                ? <ComparisonBars rx={data.total?.rx} tx={data.total?.tx} />
+                : <EmptyState title="Nothing to compare yet">No traffic in this range.</EmptyState>}
             </Section>
             <Section title="Per-device usage charts">
-              <div className="empty-chart">
-                Unavailable. This router does not expose per-device byte counters.
-                Device presence and identity are still tracked on the Devices page.
-              </div>
+              <EmptyState title="Unavailable">
+                This network's routers do not expose per-device byte counters. Device presence,
+                IP and MAC are still tracked on the Devices page – usage is never estimated.
+              </EmptyState>
             </Section>
           </div>
         </>

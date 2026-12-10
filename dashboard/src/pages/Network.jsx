@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { Badge, Section, SourceTable } from "../components.jsx";
+import { Badge, Section, Skeleton, SourceGrid } from "../components.jsx";
 import { api, fmtDbm } from "../api.js";
 
 export default function Network({ tick }) {
@@ -13,7 +13,15 @@ export default function Network({ tick }) {
   }, [tick]);
 
   if (error) return <div className="page"><div className="error-box">{error}</div></div>;
-  if (!data) return <div className="loading">Loading…</div>;
+  if (!data) {
+    return (
+      <div className="page">
+        <div className="info-grid">
+          {[0, 1, 2, 3].map((i) => <Skeleton key={i} className="sk-card" />)}
+        </div>
+      </div>
+    );
+  }
 
   const wifi = data.wifi || {};
   const esp = data.esp32 || {};
@@ -22,21 +30,17 @@ export default function Network({ tick }) {
 
   return (
     <div className="page">
-      <div className="hero">
-        <div>
-          <h1>Network Information</h1>
-          <p className="muted">Measured link, device and router details.</p>
-        </div>
-      </div>
-
-      <div className="two-col">
+      <div className="info-grid">
         <Section title="Wi-Fi link">
           <dl className="kv">
             <dt>SSID</dt><dd>{wifi.ssid || "Unavailable"}</dd>
             <dt>BSSID</dt><dd className="mono">{wifi.bssid || "Unavailable"}</dd>
-            <dt>ESP32 IP</dt><dd>{wifi.ip || "Unavailable"}</dd>
-            <dt>Gateway</dt><dd>{wifi.gateway || "Unavailable"}</dd>
-            <dt>DNS</dt><dd>{wifi.dns1 || "Unavailable"} {wifi.dns2 ? `, ${wifi.dns2}` : ""}</dd>
+            <dt>ESP32 IP</dt><dd className="mono">{wifi.ip || "Unavailable"}</dd>
+            <dt>Gateway</dt><dd className="mono">{wifi.gateway || "Unavailable"}</dd>
+            <dt>DNS</dt>
+            <dd className="mono">
+              {wifi.dns1 || "Unavailable"}{wifi.dns2 ? `, ${wifi.dns2}` : ""}
+            </dd>
             <dt>Signal</dt><dd>{fmtDbm(wifi.rssi)}</dd>
             <dt>Connected</dt>
             <dd><Badge tone={wifi.connected ? "green" : "red"}>{wifi.connected ? "yes" : "no"}</Badge></dd>
@@ -58,15 +62,13 @@ export default function Network({ tick }) {
             <dt>Last seen</dt><dd>{esp.last_seen || "Unavailable"}</dd>
           </dl>
         </Section>
-      </div>
 
-      <div className="two-col">
         <Section title="Router / ONT">
           <dl className="kv">
             <dt>Model</dt><dd>{router.model || router.friendly_name || "Unavailable"}</dd>
             <dt>Manufacturer</dt><dd>{router.manufacturer || "Unavailable"}</dd>
             <dt>Firmware</dt><dd>{router.model_number || "Unavailable"}</dd>
-            <dt>UPnP URL</dt><dd>{router.url || "Unavailable"}</dd>
+            <dt>UPnP URL</dt><dd className="mono">{router.url || "Unavailable"}</dd>
             <dt>Counter source</dt>
             <dd>
               <Badge tone={data.router_available ? "green" : "amber"}>
@@ -79,18 +81,18 @@ export default function Network({ tick }) {
 
         <Section title="Backend host">
           <dl className="kv">
-            <dt>Monitored interface</dt><dd>{data.host_interface || "Unavailable"}</dd>
-            <dt>Coverage</dt><dd>This computer only (exact /proc/net/dev counters)</dd>
+            <dt>Monitored interface</dt><dd className="mono">{data.host_interface || "Unavailable"}</dd>
+            <dt>Coverage</dt><dd>This computer only – exact <code>/proc/net/dev</code> counters</dd>
           </dl>
           <p className="muted small">
-            To meter the whole network, the gateway must expose counters
-            (SNMP, UPnP IGD, OpenWrt, or an authenticated router API).
+            For whole-network metering the gateway must expose counters
+            (SNMP, UPnP IGD, OpenWrt or an authenticated router API).
           </p>
         </Section>
       </div>
 
-      <Section title="All counter sources">
-        <SourceTable sources={data.sources} />
+      <Section title="All counter sources" subtitle="Independent scopes, never summed together.">
+        <SourceGrid sources={data.sources} />
       </Section>
     </div>
   );

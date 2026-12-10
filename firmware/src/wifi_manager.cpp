@@ -29,31 +29,15 @@ void WifiManager::begin() {
     startPortal();
     return;
   }
-  connectStation();
+  beginSta();
 }
 
-void WifiManager::connectStation() {
+void WifiManager::beginSta() {
   WiFi.mode(WIFI_STA);
   WiFi.begin(g_config.ssid().c_str(), g_config.wifiPassword().c_str());
   // Limited TX power keeps peak current within what the USB port can supply.
   WiFi.setTxPower(WIFI_POWER_11dBm);
-
-  const uint32_t start = millis();
-  while (millis() - start < 20000UL && WiFi.status() != WL_CONNECTED) {
-    delay(250);
-  }
-  if (WiFi.status() == WL_CONNECTED) {
-    failures_ = 0;
-    attempt_delay_ms_ = 5000;
-    Serial.printf("[wifi] connected to %s, ip=%s rssi=%d\n",
-                  WiFi.SSID().c_str(), WiFi.localIP().toString().c_str(), WiFi.RSSI());
-    publishInfo();
-  } else {
-    ++failures_;
-    last_attempt_ms_ = millis();
-    g_state.setLastError("wifi connect failed");
-    if (failures_ >= 3) startPortal();
-  }
+  last_attempt_ms_ = millis();
 }
 
 void WifiManager::publishInfo() {
@@ -79,23 +63,31 @@ void WifiManager::loop() {
   }
 
   if (connected()) {
-    if (millis() - last_publish_ms_ > 5000 || last_publish_ms_ == 0) {
+    attempt_delay_ms_ = 10000;
+    failures_ = 0;
+    if (last_publish_ms_ == 0 || millis() - last_publish_ms_ > 5000) {
       last_publish_ms_ = millis();
       publishInfo();
     }
     return;
   }
 
-  // Reconnect with capped exponential backoff.
-  if (millis() - last_attempt_ms_ > attempt_delay_ms_) {
-    Serial.println("[wifi] reconnecting...");
+  if (millis() - last_publish_ms_ > 5000) {
+    last_publish_ms_ = millis();
+    publishInfo();
+  }
+
+  // Keep retrying the saved router forever, with capped backoff.
+  if (millis() - last_attempt_ms_ >= attempt_delay_ms_) {
+    ++failures_;
+    Serial.printf("[wifi] reconnect attempt %u to '%s'\n",
+                  failures_, g_config.ssid().c_str());
     g_state.bumpWifiReconnects();
     WiFi.disconnect();
     WiFi.begin(g_config.ssid().c_str(), g_config.wifiPassword().c_str());
     last_attempt_ms_ = millis();
     attempt_delay_ms_ *= 2;
-    if (attempt_delay_ms_ > 60000UL) attempt_delay_ms_ = 60000UL;
-    publishInfo();
+    if (attempt_delay_ms_ > 30000UL) attempt_delay_ms_ = 30000UL;
   }
 }
 
@@ -150,13 +142,11 @@ void WifiManager::startPortal() {
       g_config.setBackend(portal.arg("backend"), portal.arg("token"));
       g_config.setDeviceName(portal.arg("name"));
       g_config.save();
-      portal.send(200, "text/html",
-                  "<h3>Saved. Rebooting...</h3>");
+      portal.send(200, "text/html", "<h3>Saved. Rebooting...</h3>");
       delay(1500);
       ESP.restart();
     });
 
-    // Captive-portal catch-all
     portal.onNotFound([]() {
       portal.sendHeader("Location", "http://" + WiFi.softAPIP().toString() + "/");
       portal.send(302, "text/plain", "");
@@ -167,28 +157,24 @@ void WifiManager::startPortal() {
   }
 }
 
-void WifiManager::stopPortal() {
-  if (!portal_active_) return;
-  if (portal_server_started_) {
-    portal.stop();
-    portal_server_started_ = false;
-  }
-  if (dns_started) {
-    dns_server.stop();
-    dns_started = false;
-  }
-  WiFi.softAPdisconnect(true);
-  portal_active_ = false;
-}
-
 void WifiManager::portalLoop() {
   dns_server.processNextRequest();
   portal.handleClient();
 
+  // Re-provisioning stays available for 10 minutes, then retry the saved
+  // network (or re-open the portal if the device is still unconfigured).
   if (millis() - portal_started_ms_ > AP_SETUP_TIMEOUT) {
-    Serial.println("[wifi] portal timeout, retrying station mode");
-    stopPortal();
-    failures_ = 0;
-    connectStation();
+    Serial.println("[wifi] portal timeout");
+    portal.stop();
+    portal_server_started_ = false;
+    dns_server.stop();
+    dns_started = false;
+    WiFi.softAPdisconnect(true);
+    portal_active_ = false;
+    if (!g_config.configured()) {
+      startPortal();
+    } else {
+      beginSta();
+    }
   }
 }
