@@ -73,6 +73,22 @@ presence and history, and marks usage `Unavailable`. The backend already stores
 the fields and evaluates device limits when a source provides
 `usage_available = 1`; no fake zeros are displayed.
 
+## Optional: TP-Link DHCP client names
+
+The TP-Link web API is an encrypted vendor protocol (RSA/AES "encryptor"
+scheme), so this project does not reimplement it. `scripts/tplink_sync.mjs`
+drives the official web UI with Playwright and pushes the DHCP client names
+into the backend's device registry:
+
+```bash
+npm install playwright && npx playwright install chromium
+node scripts/tplink_sync.mjs          # fills only unnamed devices
+node scripts/tplink_sync.mjs --force  # overwrite existing names
+```
+
+It needs `TPLINK_URL` and `TPLINK_PASSWORD` in `.env`. This only enriches device
+names – it does not add traffic counters.
+
 ## Recommended next step for this network
 
 1. Ask the ISP / check the ONT label for the admin login.

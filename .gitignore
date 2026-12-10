@@ -22,7 +22,7 @@ firmware/.pio/
 firmware/.vscode/
 
 # Dashboard build artifacts
-dashboard/node_modules/
+node_modules/
 dashboard/dist/
 
 # OS
