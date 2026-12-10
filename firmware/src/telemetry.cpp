@@ -6,6 +6,7 @@
 
 #include "arp_scanner.h"
 #include "config_store.h"
+#include "led_indicator.h"
 #include "netmon_state.h"
 #include "version.h"
 
@@ -118,4 +119,8 @@ void buildStatus(JsonDocument &doc) {
   doc["last_arp_scan_age_s"] = (age == UINT32_MAX) ? -1 : (int32_t)(age / 1000UL);
   doc["api_port"] = 80;
   doc["build"] = FW_BUILD;
+  JsonObject led = doc["led"].to<JsonObject>();
+  led["state"] = g_led.stateName();
+  led["blue_pin"] = LED_BLUE_PIN;
+  led["red_pin"] = LED_RED_PIN;
 }

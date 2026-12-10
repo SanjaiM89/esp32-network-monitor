@@ -162,6 +162,21 @@ reboot or power cut always ends with the ESP32 rejoining. To re-provision
 # or: esptool --port /dev/ttyUSB0 erase-region 0x9000 0x6000
 ```
 
+### Status LED
+
+The firmware drives the onboard LED (blue, GPIO2 on typical DevKit boards):
+
+| State | Pattern |
+|---|---|
+| Not connected to Wi-Fi | 1 Hz slow blink |
+| Just connected | solid blue for 10 seconds |
+| Connected and reading data | double blue pulse every 10 seconds (heartbeat) |
+| Wi-Fi up but backend uploads failing | alternating red/blue, or fast blink if there is no red LED |
+
+The ESP32 DevKit has a single blue LED; a red pattern needs a board with a
+second LED (set `LED_RED_PIN` in `firmware/include/led_indicator.h`). The current
+LED state is exposed in `/api/v1/status` as `led.state`.
+
 ### OTA update
 
 Local HTTP OTA, token protected:

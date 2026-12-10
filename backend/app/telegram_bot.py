@@ -103,8 +103,40 @@ class TelegramBot:
             await self.send(chat_id, fmt.format_usage(snapshot))
         elif command == "/speed":
             await self.send(chat_id, fmt.format_speed(snapshot))
+        elif command == "/history":
+            await self.send(chat_id, await self.history_message())
         else:
             await self.send(chat_id, "Unknown command. Send /help for the command list.")
+
+    async def history_message(self) -> str:
+        """Last 7 days of stored usage for one metered source (never summed)."""
+        ctx = self.ctx
+        order = {"router": 0, "esp32": 1, "host": 2}
+        candidates = [s for s in ctx.live.values() if s.available and s.ts]
+        if candidates:
+            best = sorted(candidates, key=lambda s: (order.get(s.kind, 9), -s.ts))[0]
+            source = {"id": best.source_id, "kind": best.kind, "name": best.name}
+        else:
+            row = await (await ctx.db.execute(
+                "SELECT id, kind, name FROM sources ORDER BY CASE kind "
+                "WHEN 'router' THEN 0 WHEN 'esp32' THEN 1 WHEN 'host' THEN 2 ELSE 9 END, id "
+                "LIMIT 1")).fetchone()
+            source = dict(row) if row else None
+        if not source:
+            return fmt.format_history([], "no counter source yet")
+
+        since = time.time() - 7 * 86400
+        rows = await (await ctx.db.execute(
+            "SELECT date(bucket_start, 'unixepoch', 'localtime') AS day, "
+            "SUM(rx_bytes) AS rx, SUM(tx_bytes) AS tx FROM usage_buckets "
+            "WHERE source_id = ? AND bucket_start >= ? "
+            "GROUP BY day ORDER BY day DESC", (source["id"], since))).fetchall()
+        scope = f"{source['name']} ({source['kind']})"
+        if source["kind"] == "esp32":
+            scope += " – ESP32 interface only, not network-wide"
+        elif source["kind"] == "host":
+            scope += " – this computer only"
+        return fmt.format_history([dict(r) for r in rows], scope)
 
     async def deliver_alerts(self) -> None:
         """Send limit alerts that have not been delivered yet."""

@@ -8,6 +8,7 @@
 #include "arp_scanner.h"
 #include "backend_client.h"
 #include "config_store.h"
+#include "led_indicator.h"
 #include "netmon_state.h"
 #include "telemetry.h"
 #include "traffic_counters.h"
@@ -43,6 +44,7 @@ void setup() {
 
   g_state.begin();
   g_config.begin();
+  g_led.begin();
   g_wifi.begin();
 
   if (g_wifi.connected()) {
@@ -57,6 +59,7 @@ void setup() {
 void loop() {
   esp_task_wdt_reset();
   g_wifi.loop();
+  g_led.update(g_wifi.connected(), g_backend.lastPostOk());
 
   if (g_wifi.connected() && !services_started) {
     startServices();

@@ -9,6 +9,8 @@ from __future__ import annotations
 from html import escape
 from typing import Any
 
+from .accounting import human_bytes
+
 UNAVAILABLE = "Unavailable"
 
 
@@ -38,6 +40,7 @@ def format_start() -> str:
         "/devices – connected devices\n"
         "/usage – data consumption\n"
         "/speed – current speeds\n"
+        "/history – last 7 days from stored history\n"
         "/help – this command list\n\n"
         "I only reply to commands – no automatic updates."
     )
@@ -50,6 +53,7 @@ def format_help() -> str:
         "/devices – currently connected devices\n"
         "/usage – overall data consumption\n"
         "/speed – current download/upload speed\n"
+        "/history – last 7 days of stored usage\n"
         "/help – this message"
     )
 
@@ -186,6 +190,20 @@ def format_speed(s: dict[str, Any]) -> str:
     lines.append(_speed_line("⬆️ Upload", speed.get("tx_bps")))
     lines.append(f"Source: {escape(str(speed.get('source') or UNAVAILABLE))}")
     lines.append(f"🕒 {escape(str(speed.get('ts_human') or UNAVAILABLE))}")
+    return "\n".join(lines)
+
+
+def format_history(days: list[dict[str, Any]], scope: str) -> str:
+    lines = ["🗓 <b>HISTORY – last 7 days</b>", f"<i>{escape(scope)}</i>", ""]
+    if not days:
+        lines.append("No usage recorded yet.")
+    for d in days:
+        lines.append(
+            f"<b>{escape(str(d['day']))}</b>  "
+            f"⬇️ {human_bytes(d['rx'])}  ⬆️ {human_bytes(d['tx'])}"
+        )
+    lines.append("")
+    lines.append("Stored in SQLite on the backend – survives restarts.")
     return "\n".join(lines)
 
 

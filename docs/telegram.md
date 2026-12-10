@@ -13,6 +13,7 @@ configure (and can disable).
 | `/devices` | All discovered devices with IP/MAC/status |
 | `/usage` | Data consumption per source |
 | `/speed` | Current download/upload speed |
+| `/history` | Last 7 days of stored usage (from SQLite) |
 | `/help` | Command list |
 
 `/status` reads the latest counters from the backend at request time – it is not

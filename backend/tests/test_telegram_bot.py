@@ -1,8 +1,9 @@
 import pytest
 import pytest_asyncio
+import time
 
 from app.config import Settings
-from app.db import connect
+from app.db import connect, ensure_source
 from app.state import AppContext
 from app.telegram_bot import TelegramBot
 
@@ -70,6 +71,23 @@ async def test_unknown_command(ctx):
     bot, sent = make_bot(ctx)
     await bot.handle_update(message("/nonsense"))
     assert "Unknown command" in sent[0][1]
+
+
+@pytest.mark.asyncio
+async def test_history_command_reads_stored_buckets(ctx):
+    source_id = await ensure_source(ctx.db, "esp32", "esp32-history", "test esp32")
+    bucket = int(time.time()) // 300 * 300
+    await ctx.db.execute(
+        "INSERT INTO usage_buckets(source_id, bucket_start, rx_bytes, tx_bytes, samples) "
+        "VALUES (?, ?, ?, ?, 1)", (source_id, bucket, 2_000_000, 500_000))
+    await ctx.db.commit()
+
+    bot, sent = make_bot(ctx)
+    await bot.handle_update(message("/history"))
+    text = sent[0][1]
+    assert "HISTORY" in text
+    assert "2.00 MB" in text and "500.00 KB" in text
+    assert "ESP32 interface only" in text
 
 
 @pytest.mark.asyncio
