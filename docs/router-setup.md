@@ -40,7 +40,8 @@ bridge mode):
 1. Enable **UPnP** in the Archer admin UI
    (*System Tools → Administration* or *NAT Forwarding → UPnP* depending on
    firmware).
-2. Set `ROUTER_UPNP_URL=http://<archer-ip>:1900` in `.env`.
+2. Set `ROUTER_UPNP_URL=http://<archer-ip>:1900` in `.env`. If the router gets a
+   new DHCP address, the backend rediscovers it with SSDP automatically.
 3. The backend automatically reads `GetTotalBytesSent/Received` from
    `WANCommonInterfaceConfig`.
 
